@@ -359,6 +359,7 @@ test(
             workshopRegistration: {},
             seminarRegistrations: {},
             workshop: {},
+            payment: {},
           },
           "drizzle-orm": {
             sql: () => "sql",
@@ -366,7 +367,7 @@ test(
             desc() {},
             and() {},
             gte() {},
-            lte() {},
+            lt() {},
             inArray() {},
           },
           "@/lib/logging/operations": {
@@ -378,11 +379,11 @@ test(
         })("actions/dashboardActions.ts");
         assert.equal((await dashboard.getTodayStats()).newUsers, 1);
         assert.equal((await dashboard.getTodayStats()).newUsers, 1);
-        assert.equal(queries, 5);
+        assert.equal(queries, 4);
         authorized = false;
         assert.equal((await dashboard.getTodayStats()).newUsers, 0);
         assert.equal(checks, 3);
-        assert.equal(queries, 5);
+        assert.equal(queries, 4);
       },
     );
 

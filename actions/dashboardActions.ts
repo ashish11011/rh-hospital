@@ -8,14 +8,25 @@ import {
   workshopRegistration,
   seminarRegistrations,
   workshop,
+  payment,
 } from "@/db/index";
-import { sql, eq, desc, and, gte, lte, inArray } from "drizzle-orm";
-import { format, subDays, startOfDay, endOfDay } from "date-fns";
+import { sql, eq, desc, and, gte, lt, inArray } from "drizzle-orm";
+import { format, subDays } from "date-fns";
 import { cachedRedis } from "@/lib/redisCache";
 import { REDIS_CACHE_TTL_SECONDS } from "@/lib/constants";
 import { requireAdmin } from "@/lib/adminAuth";
+import {
+  buildRevenueData,
+  getIstTodayRange,
+  getRevenueRange,
+} from "@/helper/adminRevenue";
 
 const logger = createLogger("service", "actions/dashboardActions.ts");
+
+const revenueDate = sql`coalesce(${payment.transactionDate}, ${payment.createdAt})`;
+// Apple stores exact currency amounts in milliunits; other providers store rupees.
+const revenueAmount = sql`case when ${payment.applePriceMilliunits} is not null
+  then ${payment.applePriceMilliunits} / 1000.0 else ${payment.amountPaid} end`;
 
 export async function getTodayStats() {
   return runLoggedOperation(
@@ -24,21 +35,19 @@ export async function getTodayStats() {
     async () => {
       try {
         await requireAdmin("full");
+        const { start: todayStart, end: todayEnd } = getIstTodayRange();
         return await cachedRedis(
           "admin-stats",
-          "getTodayStats",
+          `getTodayStats:payments-inr-v1:${todayStart.toISOString()}`,
           REDIS_CACHE_TTL_SECONDS.adminStats,
           async () => {
-            const todayStart = startOfDay(new Date());
-            const todayEnd = endOfDay(new Date());
-
             const newUsersToday = await db
               .select({ count: sql<number>`count(*)` })
               .from(user)
               .where(
                 and(
                   gte(user.createdAt, todayStart),
-                  lte(user.createdAt, todayEnd),
+                  lt(user.createdAt, todayEnd),
                 ),
               );
 
@@ -48,7 +57,7 @@ export async function getTodayStats() {
               .where(
                 and(
                   gte(workshopRegistration.createdAt, todayStart),
-                  lte(workshopRegistration.createdAt, todayEnd),
+                  lt(workshopRegistration.createdAt, todayEnd),
                   eq(workshopRegistration.paymentStatus, "completed"),
                 ),
               );
@@ -59,44 +68,28 @@ export async function getTodayStats() {
               .where(
                 and(
                   gte(seminarRegistrations.createdAt, todayStart),
-                  lte(seminarRegistrations.createdAt, todayEnd),
+                  lt(seminarRegistrations.createdAt, todayEnd),
                   eq(seminarRegistrations.paymentStatus, "completed"),
                 ),
               );
 
-            const workshopRevenueToday = await db
+            const revenueToday = await db
               .select({
-                total: sql<number>`sum(CAST(${workshopRegistration.payableAmount} AS DECIMAL))`,
+                total: sql<number>`coalesce(sum(${revenueAmount}), 0)`,
               })
-              .from(workshopRegistration)
+              .from(payment)
               .where(
                 and(
-                  gte(workshopRegistration.createdAt, todayStart),
-                  lte(workshopRegistration.createdAt, todayEnd),
-                  eq(workshopRegistration.paymentStatus, "completed"),
+                  gte(revenueDate, todayStart.toISOString()),
+                  lt(revenueDate, todayEnd.toISOString()),
+                  eq(payment.status, "completed"),
+                  eq(payment.currency, "INR"),
                 ),
               );
-
-            const seminarRevenueToday = await db
-              .select({
-                total: sql<number>`sum(CAST(${seminarRegistrations.amount} AS DECIMAL))`,
-              })
-              .from(seminarRegistrations)
-              .where(
-                and(
-                  gte(seminarRegistrations.createdAt, todayStart),
-                  lte(seminarRegistrations.createdAt, todayEnd),
-                  eq(seminarRegistrations.paymentStatus, "completed"),
-                ),
-              );
-
-            const totalRevenueToday =
-              Number(workshopRevenueToday[0]?.total || 0) +
-              Number(seminarRevenueToday[0]?.total || 0);
 
             return {
               newUsers: Number(newUsersToday[0]?.count || 0),
-              revenue: totalRevenueToday,
+              revenue: Number(revenueToday[0]?.total || 0),
               workshopRegistrations: Number(workshopRegsToday[0]?.count || 0),
               seminarRegistrations: Number(seminarRegsToday[0]?.count || 0),
             };
@@ -165,62 +158,34 @@ export async function getRevenueData() {
     async () => {
       try {
         await requireAdmin("full");
+        const period = getRevenueRange();
         return await cachedRedis(
           "admin-stats",
-          "getRevenueData",
+          `getRevenueData:payments-inr-30days-v1:${period.start.toISOString()}`,
           REDIS_CACHE_TTL_SECONDS.adminStats,
           async () => {
-            const thirtyDaysAgo = subDays(new Date(), 30);
-
-            const workshopRevenue = await db
+            // Existing timestamp-without-time-zone payment values are stored in UTC.
+            const paymentDay = sql<string>`to_char(
+              ${revenueDate} at time zone 'UTC' at time zone 'Asia/Kolkata',
+              'YYYY-MM-DD'
+            )`;
+            const revenue = await db
               .select({
-                date: sql<string>`DATE(${workshopRegistration.createdAt})`,
-                total: sql<number>`sum(CAST(${workshopRegistration.payableAmount} AS DECIMAL))`,
+                date: paymentDay,
+                total: sql<number>`coalesce(sum(${revenueAmount}), 0)`,
               })
-              .from(workshopRegistration)
+              .from(payment)
               .where(
                 and(
-                  gte(workshopRegistration.createdAt, thirtyDaysAgo),
-                  eq(workshopRegistration.paymentStatus, "completed"),
+                  gte(revenueDate, period.start.toISOString()),
+                  lt(revenueDate, period.end.toISOString()),
+                  eq(payment.status, "completed"),
+                  eq(payment.currency, "INR"),
                 ),
               )
-              .groupBy(sql`DATE(${workshopRegistration.createdAt})`);
+              .groupBy(paymentDay);
 
-            const seminarRevenue = await db
-              .select({
-                date: sql<string>`DATE(${seminarRegistrations.createdAt})`,
-                total: sql<number>`sum(CAST(${seminarRegistrations.amount} AS DECIMAL))`,
-              })
-              .from(seminarRegistrations)
-              .where(
-                and(
-                  gte(seminarRegistrations.createdAt, thirtyDaysAgo),
-                  eq(seminarRegistrations.paymentStatus, "completed"),
-                ),
-              )
-              .groupBy(sql`DATE(${seminarRegistrations.createdAt})`);
-
-            // Merge revenues by date
-            const revenueMap = new Map<string, number>();
-
-            workshopRevenue.forEach((item) => {
-              revenueMap.set(item.date, Number(item.total || 0));
-            });
-
-            seminarRevenue.forEach((item) => {
-              const current = revenueMap.get(item.date) || 0;
-              revenueMap.set(item.date, current + Number(item.total || 0));
-            });
-
-            // Sort dates
-            const sortedDates = Array.from(revenueMap.keys()).sort();
-
-            const formattedData = sortedDates.map((dateStr) => ({
-              date: format(new Date(dateStr), "MMM dd"),
-              revenue: revenueMap.get(dateStr) || 0,
-            }));
-
-            return formattedData;
+            return buildRevenueData(period, revenue);
           },
         );
       } catch (error) {

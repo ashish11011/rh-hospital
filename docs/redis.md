@@ -69,8 +69,8 @@ and incorrect-attempt counters live in Redis. The old database `sent_at` and
 `attempts` columns are retained for schema compatibility and are no longer used.
 No database migration is required.
 
-The OTP validity (5 minutes), incorrect-attempt allowance (5), send allowance
-(3 / 5 minutes), and verified-session validity (15 minutes) are all configured in
+The OTP validity (15 minutes), incorrect-attempt allowance (5), send allowance
+(3 / 5 minutes), and verified-session validity (30 minutes) are all configured in
 `RATE_LIMITS.workshopMember`. Email and UI expiry/allowance text use these constants.
 
 Sending still locks the card in PostgreSQL; verification still locks the challenge.

@@ -79,21 +79,33 @@ export function RevenueChart({
   const chartConfig = {
     revenue: {
       label: "Revenue",
-      color: "var(--chart-2)",
+      color: "#16a34a",
     },
   } satisfies ChartConfig;
+  const formatDate = (date: string) =>
+    new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${date}T00:00:00Z`));
+  const formatAmount = (amount: number) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 2,
+    }).format(amount);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Revenue</CardTitle>
         <CardDescription>
-          Workshop & Seminar Payments (Last 30 Days)
+          Last 30 days, including today · Completed INR payments · IST
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig} className="min-h-[250px] w-full">
-          <BarChart
+        <ChartContainer config={chartConfig} className="h-[320px] w-full aspect-auto sm:h-[380px]">
+          <LineChart
             accessibilityLayer
             data={data}
             margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
@@ -101,6 +113,7 @@ export function RevenueChart({
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="date"
+              tickFormatter={formatDate}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
@@ -111,9 +124,23 @@ export function RevenueChart({
               tickMargin={8}
               tickFormatter={(value) => `₹${value}`}
             />
-            <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-            <Bar dataKey="revenue" fill="#3B82F6" radius={[4, 4, 0, 0]} />
-          </BarChart>
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(label) => formatDate(String(label))}
+                  formatter={(value) => formatAmount(Number(value))}
+                />
+              }
+            />
+            <Line
+              type="linear"
+              dataKey="revenue"
+              stroke="var(--color-revenue)"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4 }}
+            />
+          </LineChart>
         </ChartContainer>
       </CardContent>
     </Card>

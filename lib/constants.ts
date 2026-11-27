@@ -20,8 +20,8 @@ export const RATE_LIMITS = {
   workshopMember: {
     send: { limit: 3, windowMs: 5 * 60_000 },
     incorrectAttempts: 5,
-    otpValidityMs: 5 * 60_000,
-    sessionValidityMs: 15 * 60_000,
+    otpValidityMs: 15 * 60_000,
+    sessionValidityMs: 30 * 60_000,
   },
 } as const;
 

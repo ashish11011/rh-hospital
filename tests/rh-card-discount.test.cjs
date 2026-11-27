@@ -72,6 +72,30 @@ test("discount requires an active purchased card within its validity period", ()
   }
 });
 
+test("a newly purchased card is eligible two minutes later across IST and UTC midnight", () => {
+  const { userCardSchema } = loadModule("db/userSchema.ts", {
+    "drizzle-orm/pg-core": require("drizzle-orm/pg-core"),
+  });
+  // PostgreSQL timestamp columns return text without an offset. Exercise the real
+  // schema's UTC serialization/parsing rather than parsing it as server-local time.
+  const roundTrip = (column, value) => column.mapFromDriverValue(
+    column.mapToDriverValue(value).replace("T", " ").replace(/Z$/, ""),
+  );
+  for (const issuedAt of ["2026-11-26T23:59:00+05:30", "2026-11-26T23:59:00Z"]) {
+    const activationDate = new Date(issuedAt);
+    const validityDate = new Date(activationDate);
+    validityDate.setUTCFullYear(validityDate.getUTCFullYear() + constants.RH_ID_CARD_VALIDITY_YEARS);
+    const card = {
+      ...paidCard,
+      activationDate: roundTrip(userCardSchema.activationDate, activationDate),
+      validityDate: roundTrip(userCardSchema.validityDate, validityDate),
+    };
+    assert.equal(card.activationDate.getTime(), activationDate.getTime());
+    assert.equal(card.validityDate.getTime(), validityDate.getTime());
+    assert.equal(isRhCardDiscountEligible(card, new Date(activationDate.getTime() + 2 * 60_000)), true);
+  }
+});
+
 test("course pricing applies the shared 20 percent discount only to eligible users", () => {
   assert.equal(constants.RH_CARD_DISCOUNT_PERCENT, 20);
   const discounted = getRhCardCoursePricing(1000, true);

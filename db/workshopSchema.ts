@@ -18,33 +18,47 @@ export const workshopAttendanceModeEnum = pgEnum(
   WORKSHOP_ATTENDANCE_MODES,
 );
 
-export const workshopSchema = pgTable("workshop", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  name: varchar("name").notNull(),
-  bannerImage: varchar("banner_image"),
-  description: varchar("description").notNull(),
-  content: varchar("content").notNull(),
-  // UTC values in existing timestamp-without-time-zone columns; UI uses IST.
-  startTime: timestamp("start_time").notNull(),
-  endTime: timestamp("end_time").notNull(),
-  // certificate:
-  onlinePrice: integer("online_price").notNull(),
-  offlinePrice: integer("offline_price").notNull(),
-  attendanceMode: workshopAttendanceModeEnum("attendance_mode")
-    .notNull()
-    .default("both"),
-  isCompleted: boolean("is_completed").default(false),
-  whatsappLink: varchar("whatsapp_link"),
-});
+export const workshopSchema = pgTable(
+  "workshop",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name").notNull(),
+    bannerImage: varchar("banner_image"),
+    description: varchar("description").notNull(),
+    content: varchar("content").notNull(),
+    // UTC values in existing timestamp-without-time-zone columns; UI uses IST.
+    startTime: timestamp("start_time").notNull(),
+    endTime: timestamp("end_time").notNull(),
+    // certificate:
+    onlinePrice: integer("online_price").notNull(),
+    offlinePrice: integer("offline_price").notNull(),
+    slug: varchar("slug"),
+    attendanceMode: workshopAttendanceModeEnum("attendance_mode")
+      .notNull()
+      .default("both"),
+    isCompleted: boolean("is_completed").default(false),
+    whatsappLink: varchar("whatsapp_link"),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => [
+    index("workshop_created_at_idx").on(table.createdAt),
+    index("workshop_slug_idx").on(table.slug),
+  ],
+);
 
-export const workshopImageSchema = pgTable("workshop_image", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  workshopId: uuid("workshop_id")
-    .notNull()
-    .references(() => workshopSchema.id, { onDelete: "cascade" }),
-  displayOrder: integer("display_order").notNull().default(0),
-  image: varchar("image").notNull(),
-});
+export const workshopImageSchema = pgTable(
+  "workshop_image",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshopSchema.id, { onDelete: "cascade" }),
+    displayOrder: integer("display_order").notNull().default(0),
+    image: varchar("image").notNull(),
+  },
+  (table) => [index("workshop_image_workshop_id_idx").on(table.workshopId)],
+);
 
 export const modeOfAttandaceEnumSchema = pgEnum("modeOfAttandace", [
   "online",
@@ -99,6 +113,7 @@ export const workshopRegistrationSchema = pgTable(
       tables.userId,
       tables.createdAt,
     ),
+    index("idx_workshop_registration_email").on(tables.email),
   ],
 );
 

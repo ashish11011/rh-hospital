@@ -19,6 +19,7 @@ function load(file, mocks = {}) {
 }
 process.env.AUTH_SECRET = "workshop-otp-tests-only";
 const otp = load("lib/workshopMemberOtp.ts");
+const { RATE_LIMITS } = load("lib/constants.ts");
 const eligible = load("lib/rhCardDiscount.ts");
 const cardId = "11111111-1111-4111-8111-111111111111";
 const workshopId = "22222222-2222-4222-8222-222222222222";
@@ -78,7 +79,7 @@ function setup() {
       enforceWorkshopMemberSendLimit: async () => {
         if (state.redisUnavailable) throw new Error("Redis unavailable");
         const now = Date.now();
-        state.redisSentAt = state.redisSentAt.filter((time) => time > now - otp.OTP_WINDOW_MS);
+        state.redisSentAt = state.redisSentAt.filter((time) => time > now - RATE_LIMITS.workshopMember.send.windowMs);
         if (state.redisSentAt.length >= 3) throw new (require('./helpers/logging.cjs')["@/lib/rateLimit"].RateLimitError)(300);
         state.redisSentAt.push(now);
       },
@@ -130,7 +131,7 @@ test("three concurrent sends succeed and a fourth is rate limited for the same c
   assert.equal(app.state.emails.length, 3);
   await assert.rejects(app.send(), (error) => error.status === 429 && error.retryAfter > 0);
   assert.equal(app.state.emails.length, 3);
-  app.state.redisSentAt[0] = Date.now() - otp.OTP_WINDOW_MS;
+  app.state.redisSentAt[0] = Date.now() - RATE_LIMITS.workshopMember.send.windowMs;
   await app.send();
   assert.equal(app.state.emails.length, 4);
 });
@@ -166,6 +167,50 @@ test("expired OTPs fail before opening a verified session", async () => {
   app.state.challenge.expiresAt = new Date(Date.now() - 1);
   await assert.rejects(app.verify(), /expired/);
   assert.equal(app.state.challenge.sessionHash, null);
+});
+
+test("OTPs remain usable after five minutes and expire at fifteen minutes", async (t) => {
+  const sentAt = Date.parse("2026-11-27T10:00:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now: sentAt });
+  for (const elapsed of [14 * 60_000 + 59_999, 15 * 60_000]) {
+    t.mock.timers.setTime(sentAt);
+    const app = setup();
+    const result = await app.send();
+    assert.equal(result.expiresIn, 900);
+    assert.equal(app.state.challenge.expiresAt.getTime(), sentAt + 15 * 60_000);
+    t.mock.timers.setTime(sentAt + elapsed);
+    if (elapsed < 15 * 60_000) {
+      await app.verify();
+    } else {
+      await assert.rejects(app.verify(), /expired/);
+      assert.equal(app.state.challenge.sessionHash, null);
+    }
+  }
+});
+
+test("verified sessions last thirty minutes from verification, independently of OTP expiry", async (t) => {
+  const sentAt = Date.parse("2026-11-27T10:00:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now: sentAt });
+  const app = setup();
+  await app.send();
+  const verifiedAt = sentAt + 10 * 60_000;
+  t.mock.timers.setTime(verifiedAt);
+  const { cookie } = await app.verify();
+  assert.equal(app.state.challenge.sessionExpiresAt.getTime(), verifiedAt + 30 * 60_000);
+  t.mock.timers.setTime(verifiedAt + 30 * 60_000 - 1);
+  assert.equal((await app.service.getVerifiedWorkshopMember(cookie, workshopId)).id, cardId);
+  t.mock.timers.setTime(verifiedAt + 30 * 60_000);
+  await assert.rejects(app.service.getVerifiedWorkshopMember(cookie, workshopId), /verification has expired/);
+});
+
+test("a new OTP for another workshop replaces a verified session without expiring membership", async () => {
+  const app = setup();
+  await app.send();
+  const { cookie } = await app.verify();
+  app.state.event.id = "33333333-3333-4333-8333-333333333333";
+  await app.service.requestWorkshopMemberOtp(app.state.card.memberShipId, app.state.event.id);
+  await assert.rejects(app.service.getVerifiedWorkshopMember(cookie, workshopId), /verification has expired/);
+  assert.equal(eligible.isRhCardDiscountEligible(app.state.card), true);
 });
 
 test("sessions reject tampering, other workshops, expiry and revoked membership", async () => {
@@ -262,9 +307,9 @@ test("verification endpoint sets an HttpOnly workshop cookie and never exposes i
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=strict/i);
   assert.match(cookie, /Path=\/api\/workshop/);
-  assert.match(cookie, /Max-Age=900/);
+  assert.match(cookie, /Max-Age=1800/);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await response.json(), { data: { details: { name: "Owner" }, expiresIn: 900 } });
+  assert.deepEqual(await response.json(), { data: { details: { name: "Owner" }, expiresIn: 1800 } });
 });
 
 test("changing workshops cannot bypass a card's rolling send limit", async () => {
@@ -284,7 +329,7 @@ test("member OTP email uses the configured SES sender and contains the expiry", 
   assert.deepEqual(message.Destination.ToAddresses, ["owner@example.com"]);
   assert.equal(message.Source, "no-reply@rhhealthcaresimulation.com");
   assert.match(message.Message.Body.Text.Data, /123456/);
-  assert.match(message.Message.Body.Text.Data, /5 minutes/);
+  assert.match(message.Message.Body.Text.Data, /15 minutes/);
   assert.doesNotMatch(message.Message.Subject.Data, /123456/);
 });
 

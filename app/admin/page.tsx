@@ -52,6 +52,7 @@ export default async function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">₹{stats.revenue.toLocaleString()}</div>
+            <p className="text-xs text-muted-foreground">Completed INR payments · IST</p>
           </CardContent>
         </Card>
         <Card>
@@ -76,12 +77,10 @@ export default async function AdminDashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <UserGrowthChart data={userGrowth} />
-        <RevenueChart data={revenueData} />
-      </div>
+      <RevenueChart data={revenueData} />
       
       <div className="grid gap-4 md:grid-cols-2">
+        <UserGrowthChart data={userGrowth} />
         <WorkshopAnalyticsChart data={workshopAnalytics} />
       </div>
     </div>

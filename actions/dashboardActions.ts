@@ -41,51 +41,55 @@ export async function getTodayStats() {
           `getTodayStats:payments-inr-v1:${todayStart.toISOString()}`,
           REDIS_CACHE_TTL_SECONDS.adminStats,
           async () => {
-            const newUsersToday = await db
-              .select({ count: sql<number>`count(*)` })
-              .from(user)
-              .where(
-                and(
-                  gte(user.createdAt, todayStart),
-                  lt(user.createdAt, todayEnd),
+            const [
+              newUsersToday,
+              workshopRegsToday,
+              seminarRegsToday,
+              revenueToday,
+            ] = await Promise.all([
+              db
+                .select({ count: sql<number>`count(*)` })
+                .from(user)
+                .where(
+                  and(
+                    gte(user.createdAt, todayStart),
+                    lt(user.createdAt, todayEnd),
+                  ),
                 ),
-              );
-
-            const workshopRegsToday = await db
-              .select({ count: sql<number>`count(*)` })
-              .from(workshopRegistration)
-              .where(
-                and(
-                  gte(workshopRegistration.createdAt, todayStart),
-                  lt(workshopRegistration.createdAt, todayEnd),
-                  eq(workshopRegistration.paymentStatus, "completed"),
+              db
+                .select({ count: sql<number>`count(*)` })
+                .from(workshopRegistration)
+                .where(
+                  and(
+                    gte(workshopRegistration.createdAt, todayStart),
+                    lt(workshopRegistration.createdAt, todayEnd),
+                    eq(workshopRegistration.paymentStatus, "completed"),
+                  ),
                 ),
-              );
-
-            const seminarRegsToday = await db
-              .select({ count: sql<number>`count(*)` })
-              .from(seminarRegistrations)
-              .where(
-                and(
-                  gte(seminarRegistrations.createdAt, todayStart),
-                  lt(seminarRegistrations.createdAt, todayEnd),
-                  eq(seminarRegistrations.paymentStatus, "completed"),
+              db
+                .select({ count: sql<number>`count(*)` })
+                .from(seminarRegistrations)
+                .where(
+                  and(
+                    gte(seminarRegistrations.createdAt, todayStart),
+                    lt(seminarRegistrations.createdAt, todayEnd),
+                    eq(seminarRegistrations.paymentStatus, "completed"),
+                  ),
                 ),
-              );
-
-            const revenueToday = await db
-              .select({
-                total: sql<number>`coalesce(sum(${revenueAmount}), 0)`,
-              })
-              .from(payment)
-              .where(
-                and(
-                  gte(revenueDate, todayStart.toISOString()),
-                  lt(revenueDate, todayEnd.toISOString()),
-                  eq(payment.status, "completed"),
-                  eq(payment.currency, "INR"),
+              db
+                .select({
+                  total: sql<number>`coalesce(sum(${revenueAmount}), 0)`,
+                })
+                .from(payment)
+                .where(
+                  and(
+                    gte(revenueDate, todayStart.toISOString()),
+                    lt(revenueDate, todayEnd.toISOString()),
+                    eq(payment.status, "completed"),
+                    eq(payment.currency, "INR"),
+                  ),
                 ),
-              );
+            ]);
 
             return {
               newUsers: Number(newUsersToday[0]?.count || 0),

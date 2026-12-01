@@ -6,28 +6,28 @@ export const RH_CARD_OTHER_PROFESSION_MAX_LENGTH = 120;
 
 // Shared by website, mobile APIs, and workshop registration. Windows are milliseconds.
 export const RATE_LIMITS = {
-  login: { limit: 6, windowMs: 15 * 60_000, ipLimit: 60 },
-  signup: { limit: 5, windowMs: 15 * 60_000, ipLimit: 30 },
-  forgotPassword: { limit: 3, windowMs: 5 * 60_000, ipLimit: 30 },
-  resendCode: { limit: 3, windowMs: 5 * 60_000, ipLimit: 30 },
-  confirmEmail: { limit: 6, windowMs: 5 * 60_000, ipLimit: 60 },
-  resetPassword: { limit: 6, windowMs: 5 * 60_000, ipLimit: 60 },
+  login: { limit: 6, windowMs: 5 * 60_000, ipLimit: 60 },
+  signup: { limit: 5, windowMs: 5 * 60_000, ipLimit: 30 },
+  forgotPassword: { limit: 5, windowMs: 5 * 60_000, ipLimit: 30 },
+  resendCode: { limit: 5, windowMs: 5 * 60_000, ipLimit: 30 },
+  confirmEmail: { limit: 5, windowMs: 5 * 60_000, ipLimit: 60 },
+  resetPassword: { limit: 5, windowMs: 5 * 60_000, ipLimit: 60 },
   refresh: { limit: 120, windowMs: 60_000 },
   publicRead: { limit: 180, windowMs: 60_000 },
   publicWrite: { limit: 30, windowMs: 60_000 },
   contact: { limit: 5, windowMs: 10 * 60_000 },
   browserLogs: { limit: 100, windowMs: 60_000 },
   workshopMember: {
-    send: { limit: 3, windowMs: 5 * 60_000 },
+    send: { limit: 3, windowMs: 2 * 60_000 },
     incorrectAttempts: 5,
-    otpValidityMs: 15 * 60_000,
-    sessionValidityMs: 30 * 60_000,
+    otpValidityMs: 30 * 60_000,
+    sessionValidityMs: 60 * 60_000,
   },
 } as const;
 
 export const REDIS_CACHE_TTL_SECONDS = {
-  courses: 300,
-  workshops: 120,
+  courses: 1800,
+  workshops: 600,
   reviews: 300,
   adminStats: 60,
 } as const;

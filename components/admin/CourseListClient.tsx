@@ -96,14 +96,16 @@ export function CourseListClient({ courses }: { courses: any[] }) {
             ) : (
               courses.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
+                  <TableCell className="w-80 min-w-64 max-w-sm whitespace-normal">
+                    <div className="flex min-w-0 items-center gap-3">
                       <img
                         src={publicAssetUrl(item.bannerImageUrl)}
                         alt=""
-                        className="h-10 w-16 rounded object-cover"
+                        className="h-10 w-16 shrink-0 rounded object-cover"
                       />
-                      <span className="font-medium">{item.title}</span>
+                      <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                        {item.title}
+                      </span>
                     </div>
                   </TableCell>
                   <TableCell>{item.slug}</TableCell>

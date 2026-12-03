@@ -6,6 +6,63 @@ import { sendLoggedEmail } from "@/lib/sendLoggedEmail";
 const EMAIL_SOURCE = "no-reply@rhhealthcaresimulation.com";
 const ACCOUNT_REQUEST_ADMIN_EMAIL = "bishnoi11011@gmail.com";
 
+export async function sendContactEnquiryEmail(enquiry: {
+  name: string;
+  email: string | null;
+  mobileNumber: string | null;
+  message: string;
+  formSource: string | null;
+  submittedAt: Date;
+}) {
+  return runLoggedOperation(
+    "integration",
+    "lib/sesClient.ts:sendContactEnquiryEmail",
+    async () => {
+      const fields = [
+        ["Full name", enquiry.name],
+        ["Email address", enquiry.email || "Not provided"],
+        ["Mobile number", enquiry.mobileNumber || "Not provided"],
+        ["Form source", enquiry.formSource || "Not specified"],
+        [
+          "Submitted at (IST)",
+          enquiry.submittedAt.toLocaleString("en-IN", {
+            dateStyle: "medium",
+            timeStyle: "long",
+            timeZone: "Asia/Kolkata",
+          }),
+        ],
+        ["Message", enquiry.message || "Not provided"],
+      ];
+      await sendLoggedEmail(
+        new SendEmailCommand({
+          Source: EMAIL_SOURCE,
+          Destination: {
+            ToAddresses: ["rhhealthcaresimulationcenter@gmail.com"],
+          },
+          Message: {
+            Subject: {
+              Data: "New website contact enquiry - RH Healthcare",
+              Charset: "UTF-8",
+            },
+            Body: {
+              Html: {
+                Charset: "UTF-8",
+                Data: `<h2>New website contact enquiry</h2>
+<table>${fields.map(([label, value]) => `<tr><th style="text-align:left;vertical-align:top;padding:8px">${escapeHtml(label)}</th><td style="padding:8px;white-space:pre-wrap">${escapeHtml(value)}</td></tr>`).join("")}</table>
+<p><a href="https://www.rhhealthcaresimulation.com/admin/contact-enquiries">View contact enquiries in the admin panel</a></p>`,
+              },
+              Text: {
+                Charset: "UTF-8",
+                Data: `New website contact enquiry\n\n${fields.map(([label, value]) => `${label}: ${value}`).join("\n\n")}\n\nView contact enquiries: https://www.rhhealthcaresimulation.com/admin/contact-enquiries`,
+              },
+            },
+          },
+        }),
+      );
+    },
+  );
+}
+
 export async function sendWorkshopMemberOtpEmail({
   toEmail,
   otp,

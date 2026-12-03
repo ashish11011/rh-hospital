@@ -2,6 +2,7 @@ import { withApiLogging } from "@/lib/logging/api";
 import { createLogger } from "@/lib/logging/logger";
 import { contact } from "@/db";
 import { db } from "@/lib/dbConfig";
+import { sendContactEnquiryEmail } from "@/lib/sesClient";
 import { NextRequest, NextResponse } from "next/server";
 
 const logger = createLogger("api", "app/api/contact-form/route.ts");
@@ -42,15 +43,24 @@ export const POST = withApiLogging(
         { status: 400 },
       );
     }
+    const enquiry = {
+      name: name.trim(),
+      email: typeof email === "string" ? email.trim() : null,
+      mobileNumber:
+        typeof mobileNumber === "string" ? mobileNumber.trim() : null,
+      message,
+      formSource: typeof formSource === "string" ? formSource.trim() : null,
+    };
     try {
-      await db.insert(contact).values({
-        name: name.trim(),
-        email: typeof email === "string" ? email.trim() : null,
-        mobileNumber:
-          typeof mobileNumber === "string" ? mobileNumber.trim() : null,
-        message,
-        formSource: typeof formSource === "string" ? formSource.trim() : null,
-      });
+      await db.insert(contact).values(enquiry);
+      try {
+        await sendContactEnquiryEmail({ ...enquiry, submittedAt: new Date() });
+      } catch (error) {
+        // The enquiry is already saved; do not invite duplicate submissions.
+        logger.error("Contact enquiry saved but email notification failed", {
+          details: [error],
+        });
+      }
       return NextResponse.json({
         message: "Message sent successfully",
         status: 200,

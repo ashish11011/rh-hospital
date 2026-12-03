@@ -65,6 +65,24 @@ export default function LoginForm({
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      {googleEnabled && (
+        <GoogleButton
+          callbackUrl={callbackUrl}
+          disabled={form.formState.isSubmitting}
+          onError={setError}
+        />
+      )}
+
+      {googleEnabled && (
+        <div className="relative">
+          <Separator />
+
+          <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest whitespace-nowrap uppercase">
+            OR CONTINUE WITH EMAIL
+          </span>
+        </div>
+      )}
+
       <div className="space-y-2">
         {error && (
           <div
@@ -113,24 +131,6 @@ export default function LoginForm({
       >
         {form.formState.isSubmitting ? "Signing In..." : "Sign In"}
       </Button>
-
-      {googleEnabled && (
-        <div className="relative">
-          <Separator />
-
-          <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest whitespace-nowrap uppercase">
-            OR CONTINUE WITH
-          </span>
-        </div>
-      )}
-
-      {googleEnabled && (
-        <GoogleButton
-          callbackUrl={callbackUrl}
-          disabled={form.formState.isSubmitting}
-          onError={setError}
-        />
-      )}
 
       <p className="text-muted-foreground text-center text-sm">
         Don&apos;t have an account?{" "}

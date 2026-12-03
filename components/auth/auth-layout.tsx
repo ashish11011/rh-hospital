@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/BrandLogo";
+import Link from "next/link";
 import LeftPanel from "./left-panel";
 import { AuthLink } from "./auth-link";
 
@@ -17,7 +18,13 @@ export default function AuthLayout({ children, title, description }: Props) {
         <section className="flex items-center justify-center p-4 lg:p-16">
           <div className="w-full max-w-md">
             <div className="mb-10 flex items-center justify-center">
-              <BrandLogo />
+              <Link
+                href="/"
+                aria-label="RH Healthcare home"
+                className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              >
+                <BrandLogo />
+              </Link>
             </div>
 
             <div className="rounded-3xl border bg-white p-8 shadow-lg">

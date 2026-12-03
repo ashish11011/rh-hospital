@@ -17,4 +17,10 @@ export const USER_POOL_ID = process.env.USER_POOL_ID!;
 export const USER_POOL_CLIENT_ID = process.env.USER_POOL_CLIENT_ID!;
 export const AWS_COGNITO_REGION = process.env.AWS_COGNITO_REGION!;
 export const USER_POOL_CLIENT_SECRET = process.env.USER_POOL_CLIENT_SECRET!;
+// Full HTTPS user-pool domain, e.g. https://rh-login.auth.ap-south-1.amazoncognito.com.
+// Optional until Google federation is configured; credentials login stays available.
+export const COGNITO_DOMAIN = process.env.COGNITO_DOMAIN?.trim().replace(
+  /\/+$/,
+  "",
+);
 export const SECRET_HASH = process.env.SECRET_HASH!;

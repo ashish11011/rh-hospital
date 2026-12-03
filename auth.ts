@@ -9,6 +9,7 @@ import {
   USER_POOL_ID,
   AWS_COGNITO_REGION,
   USER_POOL_CLIENT_SECRET,
+  COGNITO_DOMAIN,
 } from "./env";
 import crypto from "crypto";
 import {
@@ -18,6 +19,10 @@ import {
 import { resolveCognitoLoginError } from "@/lib/login-errors";
 import { enforceAuthRateLimit, RateLimitError } from "@/lib/rateLimit";
 import { RedisUnavailableError } from "@/lib/redis";
+import {
+  ensureCognitoGoogleAccount,
+  GoogleAccountError,
+} from "@/lib/cognitoGoogleAccount";
 
 const logger = createLogger("integration", "auth.ts");
 
@@ -47,12 +52,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   pages: {
     signIn: "/sign-in",
+    error: "/sign-in",
   },
   providers: [
     Cognito({
       clientId: USER_POOL_CLIENT_ID,
       issuer: `https://cognito-idp.${AWS_COGNITO_REGION}.amazonaws.com/${USER_POOL_ID}`,
-      clientSecret: process.env.USER_POOL_CLIENT_SECRET || "",
+      clientSecret: USER_POOL_CLIENT_SECRET || "",
+      checks: ["pkce", "state", "nonce"],
+      authorization: {
+        ...(COGNITO_DOMAIN && { url: `${COGNITO_DOMAIN}/oauth2/authorize` }),
+        params: { scope: "openid email profile", identity_provider: "Google" },
+      },
+      ...(COGNITO_DOMAIN && {
+        token: `${COGNITO_DOMAIN}/oauth2/token`,
+        userinfo: `${COGNITO_DOMAIN}/oauth2/userInfo`,
+      }),
     }),
     Credentials({
       name: "Cognito Credentials",
@@ -90,7 +105,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             };
           }
           return null;
-        } catch (error: any) {
+        } catch (error) {
           if (error instanceof RateLimitError)
             throw new CognitoLoginError("TOO_MANY_ATTEMPTS");
           if (error instanceof RedisUnavailableError)
@@ -103,6 +118,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
+    async signIn({ account, profile, user }) {
+      if (account?.provider !== "cognito") return true;
+      if (!COGNITO_DOMAIN) return "/sign-in?error=GoogleNotConfigured";
+      try {
+        const linkedUser = await ensureCognitoGoogleAccount(profile || {});
+        // The existing dashboard and API flows resolve the application user by email.
+        user.email = linkedUser.email;
+        return true;
+      } catch (error) {
+        logger.error("Google sign-in account provisioning failed", { error });
+        const code =
+          error instanceof GoogleAccountError
+            ? error.code
+            : "GoogleSignInUnavailable";
+        return `/sign-in?error=${code}`;
+      }
+    },
     async jwt({ token }) {
       if (token.email) token.email = token.email.trim().toLowerCase();
       return token;

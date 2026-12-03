@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signupWithCognito } from "@/lib/actions/auth";
 import { AuthLink } from "./auth-link";
-import { Mail, User, Phone, Loader2 } from "lucide-react";
+import { Mail, User, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { PasswordRequirements } from "./password-requirements";
 import { usePendingCredentials } from "./pending-credentials";
 
-export default function SignupForm() {
+export default function SignupForm({
+  googleEnabled = false,
+}: { googleEnabled?: boolean } = {}) {
   const router = useRouter();
   const { setCredentials } = usePendingCredentials();
   const [error, setError] = useState<string | null>(null);
@@ -178,15 +180,22 @@ export default function SignupForm() {
         )}
       </Button>
 
-      {/* <div className="relative">
-        <Separator />
+      {googleEnabled && (
+        <div className="relative">
+          <Separator />
 
-        <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest uppercase">
-          OR CONTINUE WITH
-        </span>
-      </div>
+          <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest uppercase">
+            OR CONTINUE WITH
+          </span>
+        </div>
+      )}
 
-      <GoogleButton /> */}
+      {googleEnabled && (
+        <GoogleButton
+          disabled={form.formState.isSubmitting}
+          onError={setError}
+        />
+      )}
 
       <p className="text-muted-foreground text-center text-sm">
         Already have an account? <AuthLink href="/sign-in">Sign In</AuthLink>

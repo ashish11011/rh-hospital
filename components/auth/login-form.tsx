@@ -17,12 +17,17 @@ import PasswordInput from "./password-input";
 import GoogleButton from "./google-button";
 import { useForm } from "react-hook-form";
 import { usePendingCredentials } from "./pending-credentials";
+import { getGoogleLoginError } from "@/lib/googleLoginErrors";
 
-export default function LoginForm() {
+export default function LoginForm({
+  googleEnabled = false,
+}: { googleEnabled?: boolean } = {}) {
   const router = useRouter();
   const { setCredentials } = usePendingCredentials();
   const searchParams = useSearchParams();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    getGoogleLoginError(searchParams.get("error")),
+  );
   const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
 
   const form = useForm<LoginValues>({
@@ -48,13 +53,7 @@ export default function LoginForm() {
       } else if (res?.error) {
         setError(res.error);
       } else if (res?.success) {
-        const searchParams = new URLSearchParams(window.location.search);
-        const callbackUrl = searchParams.get("callbackUrl");
-        router.push(
-          callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
-            ? callbackUrl
-            : "/dashboard",
-        );
+        router.push(callbackUrl);
         router.refresh();
       }
     } catch {
@@ -115,18 +114,26 @@ export default function LoginForm() {
         {form.formState.isSubmitting ? "Signing In..." : "Sign In"}
       </Button>
 
-      {/* <div className="relative">
-        <Separator />
+      {googleEnabled && (
+        <div className="relative">
+          <Separator />
 
-        <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest whitespace-nowrap uppercase">
-          OR CONTINUE WITH
-        </span>
-      </div>
+          <span className="text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-xs tracking-widest whitespace-nowrap uppercase">
+            OR CONTINUE WITH
+          </span>
+        </div>
+      )}
 
-      <GoogleButton /> */}
+      {googleEnabled && (
+        <GoogleButton
+          callbackUrl={callbackUrl}
+          disabled={form.formState.isSubmitting}
+          onError={setError}
+        />
+      )}
 
       <p className="text-muted-foreground text-center text-sm">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <AuthLink href="/sign-up">Create Account</AuthLink>
       </p>
     </form>
@@ -139,7 +146,11 @@ function getSafeCallbackUrl(value: string | null) {
   try {
     const decodedValue = decodeURIComponent(value);
 
-    if (!decodedValue.startsWith("/") || decodedValue.startsWith("//")) {
+    if (
+      !decodedValue.startsWith("/") ||
+      decodedValue.startsWith("//") ||
+      /[\\\r\n]/.test(decodedValue)
+    ) {
       return "/dashboard";
     }
 

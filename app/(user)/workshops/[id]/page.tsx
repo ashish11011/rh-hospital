@@ -27,7 +27,7 @@ export const dynamic = "force-static";
 export default async function WorkshopDetailsPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
   return runLoggedOperation(
     "service",

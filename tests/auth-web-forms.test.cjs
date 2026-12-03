@@ -5,7 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const React = require("react");
 
-function signupForm(result) {
+function signupForm(result, { googleEnabled = false } = {}) {
   const states = [],
     routes = [];
   let cursor = 0;
@@ -55,9 +55,11 @@ function signupForm(result) {
     "./auth-link": { AuthLink: "AuthLink" },
     "./password-input": { default: "PasswordInput", __esModule: true },
     "./password-requirements": { PasswordRequirements: "PasswordRequirements" },
+    "./google-button": { default: "GoogleButton", __esModule: true },
     "@/components/ui/button": { Button: "Button" },
     "@/components/ui/input": { Input: "Input" },
     "@/components/ui/label": { Label: "Label" },
+    "@/components/ui/separator": { Separator: "Separator" },
   };
   const exports = {};
   const code = ts.transpileModule(
@@ -80,7 +82,7 @@ function signupForm(result) {
   );
   const render = () => {
     cursor = 0;
-    return exports.default();
+    return exports.default({ googleEnabled });
   };
   const elements = (type) => {
     const found = [];
@@ -165,4 +167,11 @@ test("website new signup retains email verification and shows the current passwo
     email: "member@example.com",
     password: "ValidPass1!",
   });
+});
+
+test("Google signup is offered only when the website provider is configured", () => {
+  assert.equal(signupForm({}).elements("GoogleButton").length, 0);
+  const enabled = signupForm({}, { googleEnabled: true });
+  assert.equal(enabled.elements("GoogleButton").length, 1);
+  assert.equal(enabled.elements("GoogleButton")[0].props.disabled, false);
 });

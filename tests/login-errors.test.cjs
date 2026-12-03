@@ -86,6 +86,7 @@ function setup({
   let config;
   load("auth.ts", {
     ...dependencies,
+    "@/lib/cognitoGoogleAccount": {},
     "next-auth": {
       CredentialsSignin,
       default: (value) => {

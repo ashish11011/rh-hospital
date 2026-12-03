@@ -20,7 +20,9 @@ type PurchasesApiResponse = {
 };
 
 export default async function OrdersPage() {
-  const { purchases: orders } = await fetchMobileApi<PurchasesApiResponse>("/api/auth/mobile/purchases");
+  const { purchases: orders } = await fetchMobileApi<PurchasesApiResponse>(
+    "/api/auth/mobile/purchases",
+  );
 
   return (
     <div className="space-y-6">
@@ -82,7 +84,8 @@ export default async function OrdersPage() {
                           order.status === "completed" ? "default" : "secondary"
                         }
                         className={
-                          order.status === "completed"
+                          order.status === "completed" ||
+                          order.status === "captured"
                             ? "border-emerald-200 bg-emerald-50 text-emerald-700 capitalize hover:bg-emerald-50"
                             : "capitalize"
                         }

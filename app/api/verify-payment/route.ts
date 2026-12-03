@@ -81,7 +81,11 @@ export const POST = withApiLogging(
     const orderId = order.order_id || order.orderId;
 
     const gatewayStatus = order.status || order.txn_detail?.status;
-    const eventName = body.event_name;
+
+    // HDFC send 2 types of body, one is only order information and another body contain order as JSON onject with other informations.
+    const eventName =
+      body.event_name ||
+      (gatewayStatus === "CHARGED" ? "ORDER_SUCCEEDED" : "ORDER_FAILED");
 
     if (!orderId) {
       return NextResponse.json(
@@ -96,7 +100,7 @@ export const POST = withApiLogging(
         { status: 400 },
       );
     }
-    logger.diagnostic("HDFC webhook received", {
+    logger.info("HDFC webhook received", {
       orderId,
       gatewayStatus,
       eventName,
@@ -104,7 +108,7 @@ export const POST = withApiLogging(
 
     try {
       const normalizedStatus = normalizeHdfcWebhookEvent(eventName);
-      logger.diagnostic("HDFC webhook status normalized", {
+      logger.info("HDFC webhook status normalized", {
         orderId,
         normalizedStatus,
       });

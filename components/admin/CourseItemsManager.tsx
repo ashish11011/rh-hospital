@@ -354,7 +354,7 @@ function ItemDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="w-full max-w-6xl min-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {item ? "Edit course item" : "Add course item"}
@@ -415,8 +415,8 @@ function ItemForm({
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <CourseItemBanner title={form.title} />
+    <form onSubmit={submit} className="max-h-[80vh] space-y-4 overflow-y-auto">
+      <CourseItemBanner className="max-w-56" title={form.title} />
       <div className="space-y-2">
         <Label htmlFor="course-item-access">Item access</Label>
         <Select

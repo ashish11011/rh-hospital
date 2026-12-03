@@ -307,6 +307,12 @@ export function IdCardForm({
       >
         {previewing ? "Preview your RH Membership Card" : STEPS[step]}
       </h2>
+      {previewing && (
+        <p>
+          Check your details using “Show card details”. Your RH member ID will
+          be assigned after your payment is confirmed.
+        </p>
+      )}
       {error && (
         <p
           role="alert"
@@ -318,10 +324,7 @@ export function IdCardForm({
       {previewing ? (
         <div className="space-y-5">
           <IdCardView card={preview} isPreview />
-          <p className="text-sm text-slate-500">
-            Check your details using “Show card details”. Your RH member ID will
-            be assigned after your payment is confirmed.
-          </p>
+          <p className="text-sm text-slate-500">Membership amount</p>
           {pricing && (
             <RhCardPrice amount={pricing.amount} currency={pricing.currency} />
           )}
@@ -571,9 +574,11 @@ export function IdCardForm({
                               "Add a face to your membership"
                             )}
                           </p>
-                          <p className="mt-1 text-sm leading-6 text-slate-500">
-                            Use a clear, front-facing portrait with a plain
-                            background.
+                          <p
+                            id="card-photo-help"
+                            className="text-xs text-slate-500"
+                          >
+                            JPG, PNG or WEBP · Max 1 MB
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -619,12 +624,6 @@ export function IdCardForm({
                             </Button>
                           )}
                         </div>
-                        <p
-                          id="card-photo-help"
-                          className="text-xs text-slate-500"
-                        >
-                          JPG, PNG or WEBP · Max 1 MB
-                        </p>
                         <input
                           ref={photoInputRef}
                           id="card-photo"

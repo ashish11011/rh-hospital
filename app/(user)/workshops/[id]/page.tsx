@@ -2,7 +2,10 @@ import { runLoggedOperation } from "@/lib/logging/operations";
 import { publicMediaHtml } from "@/lib/publicAsset";
 import { notFound } from "next/navigation";
 import { Calendar, Clock, IndianRupee, MapPin, Video } from "lucide-react";
-import { getPublicWorkshopById, getPublicWorkshopImages } from "@/lib/publicWorkshopData";
+import {
+  getPublicWorkshopById,
+  getPublicWorkshopImages,
+} from "@/lib/publicWorkshopData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkshopRegistration } from "@/components/workshop/takeRegistratoinDialog";
 import { Suspense } from "react";
@@ -72,6 +75,13 @@ export default async function WorkshopDetailsPage({
 
           <div className="container mx-auto max-w-3xl! px-4 py-12">
             <div className="grid grid-cols-1 gap-12">
+              {/* Sidebar / Registration Details */}
+              {!ws.isCompleted ? (
+                <WsForm ws={ws} />
+              ) : (
+                <WsCompletionSection workshopId={ws.id} />
+              )}
+
               {/* Main Content */}
               <div className="space-y-8 lg:col-span-2">
                 <section>
@@ -87,13 +97,6 @@ export default async function WorkshopDetailsPage({
                   />
                 </section>
               </div>
-
-              {/* Sidebar / Registration Details */}
-              {!ws.isCompleted ? (
-                <WsForm ws={ws} />
-              ) : (
-                <WsCompletionSection workshopId={ws.id} />
-              )}
             </div>
           </div>
           <MobileAppCTA />

@@ -189,6 +189,7 @@ function setup(attendanceMode, memberCard = null) {
           designation: "Nurse",
           instituteName: "Hospital",
           city: "Jaipur",
+          state: "Rajasthan",
           modeOfAttandnace: mode,
           couponCode,
           ...overrides,
@@ -237,7 +238,7 @@ test("offline-only registration retains offline pricing and coupon discount", as
   assert.equal(app.sessions[0].amount, 450);
 });
 
-test("registration form shows and preselects only available attendance modes", () => {
+test("registration form shows state and available attendance modes without a source selector", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const element =
@@ -251,7 +252,7 @@ test("registration form shows and preselects only available attendance modes", (
       "@/lib/workshopAttendance": attendance,
       "@/lib/workshopPricing": pricing,
       "./MemberWorkshopVerification": { MemberWorkshopVerification: () => null },
-      "@/components/ui/input": { Input: () => null },
+      "@/components/ui/input": { Input: (props) => React.createElement("input", props) },
       "@/components/ui/label": { Label: element("label") },
       "@/components/ui/button": { Button: element("button") },
       "@/components/ui/checkbox": { Checkbox: () => null },
@@ -267,8 +268,7 @@ test("registration form shows and preselects only available attendance modes", (
         InputGroupButton: element("button"),
         InputGroupInput: () => null,
       },
-      "./sourceOfRegistration": { SourceOfRegistraion: () => null },
-      "@/const/workshopRegistration": load("const/workshopRegistration.ts"),
+      "./sourceOfRegistration": { SourceOfRegistraion: () => { throw new Error("Source selector should not render"); } },
       "next/navigation": { useSearchParams: () => new URLSearchParams() },
       sonner: { toast: {} },
     },
@@ -278,7 +278,7 @@ test("registration form shows and preselects only available attendance modes", (
     ["offline", ["offline"]],
     ["both", ["online", "offline"]],
   ]) {
-    renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(WorkshopRegistration, {
         workshopId: "workshop-1",
         attendanceMode: mode,
@@ -291,6 +291,31 @@ test("registration form shows and preselects only available attendance modes", (
       expected,
     );
     assert.equal(selection.value, expected[0]);
+    assert.match(markup, /name="state"/);
+    assert.match(markup, /autoComplete="address-level1"/i);
+  }
+});
+
+test("regular and member registrations validate and save billing state with website as the default source", async () => {
+  for (const registrationType of ["regular", "member"]) {
+    const app = setup("both", memberCard);
+    const response = await app.register("online", undefined, {
+      registrationType, state: " Gujarat ",
+      utmSource: "instagram", utmCampaign: "workshop-launch",
+    }, "valid");
+    assert.equal(response.status, 200);
+    assert.equal(app.saved[0].data.state, "Gujarat");
+    assert.equal(app.saved[0].data.registrationSource, "website");
+    assert.equal(app.saved[0].data.utmSource, "instagram");
+    assert.equal(app.saved[0].data.utmCampaign, "workshop-launch");
+
+    for (const state of [undefined, null, "", "   ", "x".repeat(101)]) {
+      const invalid = setup("both", memberCard);
+      const rejected = await invalid.register("online", undefined, { registrationType, state }, "valid");
+      assert.equal(rejected.status, 400);
+      assert.equal(invalid.saved.length, 0);
+      assert.equal(invalid.sessions.length, 0);
+    }
   }
 });
 

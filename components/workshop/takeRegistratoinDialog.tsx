@@ -16,8 +16,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "../ui/input-group";
-import { SourceOfRegistraion } from "./sourceOfRegistration";
-import { sourceOfRegistraion } from "@/const/workshopRegistration";
 import { useSearchParams } from "next/navigation";
 import {
   WORKSHOP_REGISTRATION_MODES,
@@ -44,9 +42,9 @@ const schema = z.object({
   designation: z.string().min(1, "Required"),
   instituteName: z.string().min(1, "Required"),
   city: z.string().min(1, "Required"),
+  state: z.string().trim().min(1, "State is required").max(100),
   couponCode: z.string().optional(),
   modeOfAttandnace: z.enum(WORKSHOP_REGISTRATION_MODES),
-  registrationSource: z.enum(sourceOfRegistraion.map((it) => it.value)),
 });
 
 export function WorkshopRegistration({
@@ -73,9 +71,9 @@ export function WorkshopRegistration({
     designation: "",
     instituteName: "",
     city: "",
+    state: "",
     couponCode: "",
     modeOfAttandnace: availableModes[0],
-    registrationSource: "website",
   });
   const selectedMode = isWorkshopRegistrationAllowed(
     attendanceMode,
@@ -126,6 +124,7 @@ export function WorkshopRegistration({
       designation: "",
       instituteName: "",
       city: "",
+      state: "",
       couponCode: "",
     }));
   }
@@ -361,6 +360,19 @@ export function WorkshopRegistration({
                 onChange={(e) => handleChange("city", e.target.value)}
               />
             </div>
+            <div className=" space-y-1">
+              <Label htmlFor="workshop-registration-state">State</Label>
+              <Input
+                id="workshop-registration-state"
+                name="state"
+                autoComplete="address-level1"
+                placeholder="Enter your state"
+                required
+                maxLength={100}
+                value={form.state}
+                onChange={(e) => handleChange("state", e.target.value)}
+              />
+            </div>
             {!memberVerified && (
               <div className=" space-y-1">
                 <Label>
@@ -438,10 +450,6 @@ export function WorkshopRegistration({
               ].filter((option) =>
                 isWorkshopRegistrationAllowed(attendanceMode, option.value),
               )}
-            />
-            <SourceOfRegistraion
-              value={form.registrationSource}
-              onChange={(val) => handleChange("registrationSource", val)}
             />
           </div>
 

@@ -5,13 +5,13 @@ Users can follow **Register for a workshop** from their website card panel, choo
 1. Enter the card's RH registration ID (case insensitive).
 2. Request an OTP. SES emails the code to the address stored on the card; this is email verification, not SMS.
 3. Enter the six-digit code to unlock the registration form with saved card details.
-4. Choose an available attendance mode and pay 80% of that mode's listed price, rounded to whole rupees. Membership and coupon discounts cannot be combined.
+4. Enter the billing state, choose an available attendance mode and pay 80% of that mode's listed price, rounded to whole rupees. Membership and coupon discounts cannot be combined.
 
 The server requires an active user and an active, paid card with a current activation/validity period. It reloads the card at checkout and uses its owner, name, email, phone, profession, city and organization rather than client-supplied identity. If the card has no organization, the user can supply the institute name.
 
 ## Required database preparation
 
-`db/workshopMemberSchema.ts`, exported by `db/index.ts`, defines `workshop_member_verification`; its creation is included in `db/migrations/0007_giant_toad.sql`. Ensure that migration has been applied before enabling membership verification in a deployed environment. Existing workshop registrations need no new columns. Changing the OTP/session lifetimes requires an application rebuild/restart, with no database migration; existing challenges and sessions retain their saved expiry times.
+`db/workshopMemberSchema.ts`, exported by `db/index.ts`, defines `workshop_member_verification`; its creation is included in `db/migrations/0007_giant_toad.sql`. Ensure that migration has been applied before enabling membership verification in a deployed environment. Workshop registration also defines a nullable `state` column (`varchar(100)`) for billing; new regular and member registrations require it. The column must exist before deploying the updated website and invoice worker. No migration was generated or applied for the state field. Changing the OTP/session lifetimes requires an application rebuild/restart, with no database migration; existing challenges and sessions retain their saved expiry times.
 
 The table stores one row per card with the workshop, email, a keyed OTP hash, and a hashed verification session. Send timestamps and incorrect-attempt counts live in Redis; the table's legacy counters are unused. Card-row locking serializes concurrent sends, including the first request. Limits persist across application instances/restarts and apply across workshops for the same card.
 
@@ -28,6 +28,6 @@ Eligibility compares absolute timestamps. Card activation/validity columns curre
 
 ## Payments and invoices
 
-The registration stores the listed `workshopAmount`, `couponDiscount: 0` and discounted `payableAmount`. The payment amount uses the same server-calculated price, and payment notes snapshot `memberDiscount`, `rhCardId`, `memberShipId` and `originalAmount`. The invoice worker includes the saved membership discount when reconciling totals. Deploy the accompanying `invoice-lambda/invoiceData.mjs` change with this feature.
+The registration stores the listed `workshopAmount`, `couponDiscount: 0`, discounted `payableAmount` and submitted billing `state`. The source selector is removed from the form; registration source defaults to `website`, while UTM tracking is retained. The payment amount uses the same server-calculated price, and payment notes snapshot `memberDiscount`, `rhCardId`, `memberShipId` and `originalAmount`. The invoice worker includes the saved membership discount when reconciling totals and uses the saved state for CGST/SGST versus IGST. Deploy the accompanying `invoice-lambda/invoiceData.mjs` and schema changes with this feature.
 
 Live SES delivery, HDFC payment and deployment must be verified separately after database preparation.

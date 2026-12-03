@@ -87,6 +87,7 @@ export const workshopRegistrationSchema = pgTable(
     designation: varchar("designation").notNull(),
     instituteName: varchar("institute_name").notNull(),
     city: varchar("city"),
+    state: varchar("state", { length: 100 }),
     modeOfAttandnace: modeOfAttandaceEnumSchema("mode_of_attandnace")
       .notNull()
       .default("online"),

@@ -78,6 +78,13 @@
       "when": 1795763354416,
       "tag": "0010_wild_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796321614219,
+      "tag": "0011_conscious_professor_monster",
+      "breakpoints": true
     }
   ]
 }

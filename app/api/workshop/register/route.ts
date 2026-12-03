@@ -33,6 +33,7 @@ const detailsSchema = z.object({
   designation: z.string().trim().min(1),
   instituteName: z.string().trim().min(1),
   city: z.string().trim().min(1),
+  state: z.string().trim().min(1).max(100),
 });
 const requestSchema = z.object({
   workshopId: z.string().min(1),
@@ -109,12 +110,13 @@ export const POST = withApiLogging(
       const savedDetails = memberCard
         ? workshopMemberDetails(memberCard)
         : null;
-      // Identity always comes from the verified card. Only a missing institute may be supplied.
+      // Identity comes from the verified card; billing state and a missing institute may be supplied.
       const details = detailsSchema.safeParse(
         savedDetails
           ? {
               ...savedDetails,
               instituteName: savedDetails.instituteName || body.instituteName,
+              state: body.state,
             }
           : body,
       );
@@ -126,7 +128,7 @@ export const POST = withApiLogging(
           },
           { status: 400 },
         );
-      const { email, name, mobileNumber, designation, instituteName, city } =
+      const { email, name, mobileNumber, designation, instituteName, city, state } =
         details.data;
       if (memberCard && couponCode)
         return NextResponse.json(
@@ -199,6 +201,7 @@ export const POST = withApiLogging(
           designation,
           instituteName,
           city,
+          state,
           modeOfAttandnace,
           workshopAmount,
           couponDiscount: pricing.couponDiscount,

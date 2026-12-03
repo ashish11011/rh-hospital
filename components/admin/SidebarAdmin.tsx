@@ -52,7 +52,7 @@ export async function SidebarAdmin() {
   return (
     <Sidebar>
       <SidebarHeader className="items-center border-b px-4 py-4">
-        <BrandLogo className="h-auto w-40 max-w-full" />
+        {/* <BrandLogo className="h-auto w-40 max-w-full" /> */}
       </SidebarHeader>
       <SidebarContent className="pt-2">
         {groups.map((group, index) => (

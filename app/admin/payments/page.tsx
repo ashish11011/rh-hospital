@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin - Payments" };
@@ -44,6 +45,12 @@ function formatDate(value: string | null) {
         timeZone: "Asia/Kolkata",
       }).format(new Date(value))
     : "—";
+}
+
+function getColorFromStatus(status: string) {
+  if (status === "completed") return "bg-green-100";
+  if (status === "NEW") return "bg-orange-100";
+  if (status === "failed") return "bg-red-100";
 }
 
 export default async function PaymentsPage({
@@ -262,7 +269,12 @@ export default async function PaymentsPage({
                     {formatAmount(record.amountDue, record.currency)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{record.status}</Badge>
+                    <Badge
+                      variant="outline"
+                      className={getColorFromStatus(record.status)}
+                    >
+                      {record.status}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <p className="max-w-56 font-mono text-xs break-all whitespace-normal!">

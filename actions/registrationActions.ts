@@ -9,11 +9,31 @@ import { requireAdmin } from "@/lib/adminAuth";
 
 const logger = createLogger("service", "actions/registrationActions.ts");
 
+function registrationConditions(
+  workshopId: string,
+  emailFilter: string,
+  paymentStatus: string,
+) {
+  const conditions = [];
+  if (emailFilter)
+    conditions.push(ilike(workshopRegistration.email, `%${emailFilter}%`));
+  if (workshopId)
+    conditions.push(eq(workshopRegistration.workshopId, workshopId));
+  if (
+    paymentStatus === "completed" ||
+    paymentStatus === "pending" ||
+    paymentStatus === "failed"
+  )
+    conditions.push(eq(workshopRegistration.paymentStatus, paymentStatus));
+  return conditions;
+}
+
 export async function getRegistrations({
   page = 1,
   limit = 20,
   emailFilter = "",
   workshopId = "",
+  paymentStatus = "",
 }) {
   return runLoggedOperation(
     "service",
@@ -21,13 +41,11 @@ export async function getRegistrations({
     async () => {
       try {
         await requireAdmin("full");
-        const conditions = [];
-        if (emailFilter)
-          conditions.push(
-            ilike(workshopRegistration.email, `%${emailFilter}%`),
-          );
-        if (workshopId)
-          conditions.push(eq(workshopRegistration.workshopId, workshopId));
+        const conditions = registrationConditions(
+          workshopId,
+          emailFilter,
+          paymentStatus,
+        );
 
         const offset = (page - 1) * limit;
 
@@ -80,16 +98,22 @@ export async function getRegistrations({
   );
 }
 
-export async function getAllRegistrations(workshopId?: string) {
+export async function getAllRegistrations(
+  workshopId = "",
+  paymentStatus = "",
+  emailFilter = "",
+) {
   return runLoggedOperation(
     "service",
     "actions/registrationActions.ts:getAllRegistrations",
     async () => {
       try {
         await requireAdmin("full");
-        const conditions = [];
-        if (workshopId)
-          conditions.push(eq(workshopRegistration.workshopId, workshopId));
+        const conditions = registrationConditions(
+          workshopId,
+          emailFilter,
+          paymentStatus,
+        );
         const data = db
           .select({
             id: workshopRegistration.id,

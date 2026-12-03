@@ -1,7 +1,7 @@
 "use client";
 import { createClientLogger } from "@/lib/logging/client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -64,17 +64,26 @@ export function RegistrationClient({
     searchParams.get("workshopId") || "",
   );
   const [isExporting, setIsExporting] = useState(false);
+  const paymentStatus = searchParams.get("paymentStatus") || "";
 
   const currentPage = Number(searchParams.get("page")) || 1;
   const totalPages = Math.ceil(total / limit);
 
-  const applyFilters = (newEmail: string, newWorkshopId: string) => {
-    const params = new URLSearchParams();
-    if (newEmail) params.set("email", newEmail);
-    if (newWorkshopId) params.set("workshopId", newWorkshopId);
-    params.set("page", "1"); // Reset to page 1 on filter
-    router.push(`/admin/workshop-registration?${params.toString()}`);
-  };
+  const applyFilters = useCallback(
+    (
+      newEmail: string,
+      newWorkshopId: string,
+      newPaymentStatus = paymentStatus,
+    ) => {
+      const params = new URLSearchParams();
+      if (newEmail) params.set("email", newEmail);
+      if (newWorkshopId) params.set("workshopId", newWorkshopId);
+      if (newPaymentStatus) params.set("paymentStatus", newPaymentStatus);
+      params.set("page", "1"); // Reset to page 1 on filter
+      router.push(`/admin/workshop-registration?${params.toString()}`);
+    },
+    [router, paymentStatus],
+  );
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
@@ -86,7 +95,11 @@ export function RegistrationClient({
   const handleExport = async () => {
     try {
       setIsExporting(true);
-      const allData = await getAllRegistrations(workshopId);
+      const allData = await getAllRegistrations(
+        workshopId,
+        paymentStatus,
+        emailFilter,
+      );
 
       const worksheetData = allData.map((reg) => ({
         ID: reg.id,
@@ -122,12 +135,12 @@ export function RegistrationClient({
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [emailFilter]);
+  }, [emailFilter, workshopId, searchParams, applyFilters]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-        <div className="flex flex-1 flex-col gap-4 sm:flex-row">
+        <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:flex-wrap">
           <div className="relative w-full max-w-sm">
             <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
             <Input
@@ -154,6 +167,21 @@ export function RegistrationClient({
                   {w.name}
                 </option>
               ))}
+            </select>
+          </div>
+          <div className="w-full max-w-xs">
+            <select
+              title="Filter by payment status"
+              className="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              value={paymentStatus}
+              onChange={(e) =>
+                applyFilters(emailFilter, workshopId, e.target.value)
+              }
+            >
+              <option value="">All Statuses</option>
+              <option value="completed">Completed</option>
+              <option value="pending">Pending</option>
+              <option value="failed">Failed</option>
             </select>
           </div>
         </div>

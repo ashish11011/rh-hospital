@@ -23,10 +23,11 @@ export default async function WorkshopRegistrationsPage({ searchParams }: PagePr
     const page = Number(resolvedParams.page) || 1;
     const emailFilter = typeof resolvedParams.email === "string" ? resolvedParams.email : "";
     const workshopId = typeof resolvedParams.workshopId === "string" ? resolvedParams.workshopId : "";
+    const paymentStatus = typeof resolvedParams.paymentStatus === "string" ? resolvedParams.paymentStatus : "";
     const limit = 15;
 
     const [{ data, total }, workshops] = await Promise.all([
-        getRegistrations({ page, limit, emailFilter, workshopId }),
+        getRegistrations({ page, limit, emailFilter, workshopId, paymentStatus }),
         getWorkshopsList()
     ]);
 
@@ -47,7 +48,7 @@ export default async function WorkshopRegistrationsPage({ searchParams }: PagePr
             </div>
 
             <RegistrationClient
-                data={data as any}
+                data={data}
                 total={total}
                 workshops={workshops}
                 limit={limit}

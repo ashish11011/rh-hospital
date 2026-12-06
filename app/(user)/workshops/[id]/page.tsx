@@ -75,13 +75,6 @@ export default async function WorkshopDetailsPage({
 
           <div className="container mx-auto max-w-3xl! px-4 py-12">
             <div className="grid grid-cols-1 gap-12">
-              {/* Sidebar / Registration Details */}
-              {!ws.isCompleted ? (
-                <WsForm ws={ws} />
-              ) : (
-                <WsCompletionSection workshopId={ws.id} />
-              )}
-
               {/* Main Content */}
               <div className="space-y-8 lg:col-span-2">
                 <section>
@@ -97,6 +90,12 @@ export default async function WorkshopDetailsPage({
                   />
                 </section>
               </div>
+              {/* Sidebar / Registration Details */}
+              {!ws.isCompleted ? (
+                <WsForm ws={ws} />
+              ) : (
+                <WsCompletionSection workshopId={ws.id} />
+              )}
             </div>
           </div>
           <MobileAppCTA />

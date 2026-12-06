@@ -126,11 +126,31 @@ export const POST = withApiLogging(
       }
       // Never accept product, price, status or owner claims from the mobile request.
       const transaction = await verifyAppleTransaction(body.transactionId);
-      if (
-        transaction.type !== "Non-Consumable" ||
-        transaction.revocationDate != null ||
-        transaction.inAppOwnershipType !== "PURCHASED"
-      ) {
+      // Only allowlisted, Apple-verified fields; never log the signed payload or account token.
+      const transactionDetails = {
+        transactionId: transaction.transactionId,
+        originalTransactionId: transaction.originalTransactionId,
+        productId: transaction.productId ?? null,
+        environment: transaction.environment ?? null,
+        type: transaction.type ?? null,
+        revocationDate: transaction.revocationDate ?? null,
+        inAppOwnershipType: transaction.inAppOwnershipType ?? null,
+      };
+      const rejectionCodes = [
+        ...(transaction.type !== "Non-Consumable"
+          ? ["invalid_product_type"]
+          : []),
+        ...(transaction.revocationDate != null ? ["revoked_transaction"] : []),
+        ...(transaction.inAppOwnershipType !== "PURCHASED"
+          ? ["unsupported_ownership"]
+          : []),
+      ];
+      if (rejectionCodes.length) {
+        logger.warning("Apple purchase eligibility rejected", {
+          ...transactionDetails,
+          rejectionCodes,
+          status: 422,
+        });
         throw new ApplePurchaseError(
           "This purchase is not eligible for course access.",
           422,
@@ -139,6 +159,11 @@ export const POST = withApiLogging(
       if (
         transaction.appAccountToken?.toLowerCase() !== buyer.id.toLowerCase()
       ) {
+        logger.warning("Apple purchase account rejected", {
+          ...transactionDetails,
+          rejectionCodes: ["account_mismatch"],
+          status: 403,
+        });
         throw new ApplePurchaseError(
           "This purchase belongs to a different RH Healthcare account. Sign in to the account used to buy it.",
           403,
@@ -149,6 +174,11 @@ export const POST = withApiLogging(
         !transaction.originalTransactionId ||
         !transaction.environment
       ) {
+        logger.warning("Apple purchase product rejected", {
+          ...transactionDetails,
+          rejectionCodes: ["missing_transaction_fields"],
+          status: 422,
+        });
         throw new ApplePurchaseError("Unknown course product.", 422);
       }
       const [record] = await db
@@ -156,11 +186,17 @@ export const POST = withApiLogging(
         .from(course)
         .where(eq(course.iosProductId, transaction.productId))
         .limit(1);
-      if (!record)
+      if (!record) {
+        logger.warning("Apple purchase product rejected", {
+          ...transactionDetails,
+          rejectionCodes: ["unmapped_product"],
+          status: 404,
+        });
         throw new ApplePurchaseError(
           "The purchased course is unavailable. Please contact support.",
           404,
         );
+      }
       const orderId = `apple:${transaction.environment}:${transaction.originalTransactionId}`;
       const result = await db.transaction(async (tx) => {
         // Serialize restores/retries for this Apple purchase and this user's course.
@@ -267,6 +303,7 @@ export const POST = withApiLogging(
         };
       });
       logger.info("Apple payment verified", {
+        ...transactionDetails,
         paymentId: result.paymentId,
         courseId: result.courseId,
         gatewayOrderId: orderId,

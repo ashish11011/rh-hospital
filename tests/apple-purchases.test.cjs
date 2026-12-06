@@ -39,6 +39,7 @@ function load(file, modules, globals = {}) {
 }
 const buyerId = "10000000-0000-4000-8000-000000000001";
 const courseId = "20000000-0000-4000-8000-000000000001";
+const { sanitize } = load("lib/logging/shared.ts", {});
 class ApplePurchaseError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -173,6 +174,12 @@ function harness(options = {}) {
       createLogger: () => ({
         info: (message, metadata) =>
           controls.logs.push({ level: "info", message, ...metadata }),
+        warning: (message, metadata) =>
+          controls.logs.push({
+            level: "warning",
+            message,
+            ...sanitize(metadata),
+          }),
         error: (message, metadata) =>
           controls.logs.push({ level: "error", message, ...metadata }),
       }),
@@ -420,6 +427,99 @@ test("ownership, revocation, product type, family sharing and unknown SKU fail c
     assert.equal(h.controls.queueAttempts, 0);
   }
 });
+test("eligibility rejection logs verified fields and specific codes through production sanitization", async () => {
+  for (const [transaction, expectedCodes] of [
+    [{ type: "Consumable" }, ["invalid_product_type"]],
+    [{ type: undefined }, ["invalid_product_type"]],
+    [{ revocationDate: 123 }, ["revoked_transaction"]],
+    [{ revocationDate: 0 }, ["revoked_transaction"]],
+    [{ inAppOwnershipType: "FAMILY_SHARED" }, ["unsupported_ownership"]],
+    [{ inAppOwnershipType: undefined }, ["unsupported_ownership"]],
+    [
+      {
+        type: "Consumable",
+        revocationDate: 123,
+        inAppOwnershipType: "FAMILY_SHARED",
+      },
+      ["invalid_product_type", "revoked_transaction", "unsupported_ownership"],
+    ],
+  ]) {
+    const h = harness({
+      transaction: { ...transaction, environment: "Sandbox" },
+    });
+    const response = await h.route.POST(h.request());
+    assert.equal(response.status, 422);
+    assert.equal(
+      response.data.error,
+      "This purchase is not eligible for course access.",
+    );
+    const entry = h.controls.logs.find(
+      (log) => log.message === "Apple purchase eligibility rejected",
+    );
+    assert.ok(entry);
+    assert.deepEqual([...entry.rejectionCodes], expectedCodes);
+    assert.equal(entry.transactionId, "12345");
+    assert.equal(entry.originalTransactionId, "12345");
+    assert.equal(entry.productId, "nrpfornurses");
+    assert.equal(entry.environment, "Sandbox");
+    assert.equal(
+      entry.type,
+      "type" in transaction ? (transaction.type ?? null) : "Non-Consumable",
+    );
+    assert.equal(entry.revocationDate, transaction.revocationDate ?? null);
+    assert.equal(
+      entry.inAppOwnershipType,
+      "inAppOwnershipType" in transaction
+        ? (transaction.inAppOwnershipType ?? null)
+        : "PURCHASED",
+    );
+    assert.equal(entry.status, 422);
+    assert.equal(h.rows.payment.length, 0);
+    assert.equal(h.rows.courseEnrolment.length, 0);
+    assert.equal(h.controls.queueAttempts, 0);
+    const serialized = JSON.stringify(entry);
+    for (const privateField of [
+      "appAccountToken",
+      "email",
+      "signedTransactionInfo",
+      "responseObject",
+    ]) {
+      assert.equal(serialized.includes(privateField), false);
+    }
+  }
+});
+
+test("account and mapping failures have distinct diagnostic codes without changing responses", async () => {
+  for (const [transaction, status, code] of [
+    [{ appAccountToken: "someone-else" }, 403, "account_mismatch"],
+    [{ productId: undefined }, 422, "missing_transaction_fields"],
+    [{ productId: "unmapped-product" }, 404, "unmapped_product"],
+  ]) {
+    const h = harness({ transaction });
+    assert.equal((await h.route.POST(h.request())).status, status);
+    const entry = h.controls.logs.find((log) =>
+      log.rejectionCodes?.includes(code),
+    );
+    assert.ok(entry);
+    assert.equal(entry.status, status);
+    assert.equal(h.rows.payment.length, 0);
+  }
+});
+
+test("successful verification logs the product and transaction alongside the mapped course", async () => {
+  const h = harness();
+  assert.equal((await h.route.POST(h.request())).status, 200);
+  const entry = h.controls.logs.find(
+    (log) => log.message === "Apple payment verified",
+  );
+  assert.equal(entry.courseId, courseId);
+  assert.equal(entry.transactionId, "12345");
+  assert.equal(entry.productId, "nrpfornurses");
+  assert.equal(entry.environment, "Production");
+  assert.equal(entry.revocationDate, null);
+  assert.equal("appAccountToken" in entry, false);
+});
+
 test("Apple outage grants no access and leaves the purchase retryable", async () => {
   const h = harness({ verificationFailure: true });
   assert.equal((await h.route.POST(h.request())).status, 502);
@@ -561,7 +661,9 @@ test("unverified notifications cannot change course access", async () => {
 
 test("pre-release Apple API 401 falls back to a verified sandbox purchase and enrols once", async () => {
   const apple = require("@apple/app-store-server-library");
-  const h = harness({ transaction: { environment: apple.Environment.SANDBOX } });
+  const h = harness({
+    transaction: { environment: apple.Environment.SANDBOX },
+  });
   const environments = [];
   let productionError = new apple.APIException(401);
   let sandboxError;
@@ -577,7 +679,10 @@ test("pre-release Apple API 401 falls back to a verified sandbox purchase and en
         }
         async getTransactionInfo() {
           environments.push(this.environment);
-          if (this.environment === apple.Environment.PRODUCTION && productionError)
+          if (
+            this.environment === apple.Environment.PRODUCTION &&
+            productionError
+          )
             throw productionError;
           if (this.environment === apple.Environment.SANDBOX && sandboxError)
             throw sandboxError;
@@ -630,24 +735,39 @@ test("pre-release Apple API 401 falls back to a verified sandbox purchase and en
 
   // A production auth error is still a verification failure if sandbox has no transaction.
   environments.length = 0;
-  sandboxError = new apple.APIException(404, apple.APIError.TRANSACTION_ID_NOT_FOUND);
-  await assert.rejects(verifier.verifyAppleTransaction("12345"), { status: 502 });
+  sandboxError = new apple.APIException(
+    404,
+    apple.APIError.TRANSACTION_ID_NOT_FOUND,
+  );
+  await assert.rejects(verifier.verifyAppleTransaction("12345"), {
+    status: 502,
+  });
   assert.deepEqual(environments, ["Production", "Sandbox"]);
   sandboxError = undefined;
 
   environments.length = 0;
-  productionError = new apple.APIException(404, apple.APIError.TRANSACTION_ID_NOT_FOUND);
-  assert.equal((await verifier.verifyAppleTransaction("12345")).environment, "Sandbox");
+  productionError = new apple.APIException(
+    404,
+    apple.APIError.TRANSACTION_ID_NOT_FOUND,
+  );
+  assert.equal(
+    (await verifier.verifyAppleTransaction("12345")).environment,
+    "Sandbox",
+  );
   assert.deepEqual(environments, ["Production", "Sandbox"]);
 
   environments.length = 0;
   productionError = new apple.APIException(500);
-  await assert.rejects(verifier.verifyAppleTransaction("12345"), { status: 502 });
+  await assert.rejects(verifier.verifyAppleTransaction("12345"), {
+    status: 502,
+  });
   assert.deepEqual(environments, ["Production"]);
 
   environments.length = 0;
   productionError = new apple.APIException(401);
   env.APPLE_IAP_ALLOW_SANDBOX = "false";
-  await assert.rejects(verifier.verifyAppleTransaction("12345"), { status: 502 });
+  await assert.rejects(verifier.verifyAppleTransaction("12345"), {
+    status: 502,
+  });
   assert.deepEqual(environments, ["Production"]);
 });

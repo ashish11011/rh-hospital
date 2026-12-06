@@ -80,6 +80,36 @@ price. Configure App Store Server Notifications V2 (production and sandbox) at:
 `https://www.rhhealthcaresimulation.com/api/apple/notifications`.
 Refunds/revocations update the existing payment and access records.
 
+### Diagnosing an activation rejection
+
+CloudWatch warning `Apple purchase eligibility rejected` includes `rejectionCodes`
+(`invalid_product_type`, `revoked_transaction`, or `unsupported_ownership`) and
+Apple-verified `transactionId`, `originalTransactionId`, `productId`, `environment`,
+`type`, `revocationDate`, and `inAppOwnershipType`. These warnings are available
+without enabling diagnostic logging. Correlate their `requestId` with the API
+completion and Vercel request. Account and product-mapping rejections also have
+distinct codes (`account_mismatch`, `missing_transaction_fields`, `unmapped_product`).
+Signed payloads, account tokens, and buyer details are never included.
+
+`Apple payment verified` includes the same transaction fields alongside the mapped
+`courseId` and `paymentId`. Check the course ID rather than assuming that any 200
+response unlocked the currently open course: background recovery can process
+other purchases. Repeated events with the same payment ID are not new payments.
+The production-lookup warning followed by a successful Sandbox verification means
+the explicitly enabled fallback worked; it does not establish a live charge.
+
+The mobile provider keeps purchase errors per product/course. Unrelated transaction
+events cannot stop the active checkout or clear its error. Restore from a course
+screen processes only that course's product; background recovery still considers
+all available and unfinished purchases. Transactions are finished only after
+backend verification succeeds.
+
+Deploy the backend diagnostics, retry the affected course once, then use its
+verified product ID and rejection codes to review the App Store product and admin
+mapping. Do not bypass ownership, revocation, or type checks. Release the mobile
+changes in an updated iOS build and confirm that the affected course's own payment
+and enrolled access are restored. These changes do not require a DB migration.
+
 After a verified Apple payment and its enrolment commit to PostgreSQL, the backend
 awaits the same invoice SQS helper used by HDFC. The message is `{ paymentId }`,
 using the database payment UUID. `invoiceQueuedAt` is saved in payment notes only

@@ -8,6 +8,7 @@ export const FULL_ADMIN_EMAILS = [
 
 export const CONTENT_ADMIN_EMAILS = [
   "rhhealthcaresimulationcenter@gmail.com",
+  "connect.rhhealth@gmail.com",
 ] as const;
 
 export function normalizeAdminEmail(email?: string | null) {
